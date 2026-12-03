@@ -1,0 +1,32 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Alerts per md array that is inactive or missing a member, again when it gets
+# worse, and when it is whole again.
+
+set -euo pipefail
+
+NOTIFY="{{ monitoring_scripts_path }}/monitoring-notify"
+
+active=()
+for md in /sys/block/md*/md; do
+    [ -d "$md" ] || continue
+    array=$(/usr/bin/basename "$(/usr/bin/dirname "$md")")
+    # IMSM and DDF containers are always inactive; their member arrays are not.
+    case "$(/usr/bin/cat "${md}/metadata_version")" in
+        external:[!/]*) continue ;;
+    esac
+    if [ "$(/usr/bin/cat "${md}/array_state")" = inactive ]; then
+        key="raid-${array}-inactive"
+        message="RAID ${array} is inactive"
+    elif [ -r "${md}/degraded" ] && [ "$(/usr/bin/cat "${md}/degraded")" -gt 0 ]; then
+        degraded=$(/usr/bin/cat "${md}/degraded")
+        key="raid-${array}-${degraded}"
+        message="RAID ${array} is degraded (${degraded} missing member(s))"
+    else
+        continue
+    fi
+    active+=("$key")
+    "$NOTIFY" replace "raid-${array}-" "$key" "${message}
+$(/usr/bin/grep -A 2 "^${array} " /proc/mdstat || true)"
+done
+"$NOTIFY" resolve raid- "${active[@]}"

@@ -243,12 +243,22 @@ def resolve(prefix, active):
     return rc
 
 
+def replace(prefix, key, message):
+    keep = state_file(key).name
+    for path in ALERTS_DIR.glob(state_file(prefix).name + "*"):
+        if path.name != keep:
+            path.unlink()
+    return alert(key, message)
+
+
 def main(argv):
     ALERTS_DIR.mkdir(parents=True, exist_ok=True)
     if len(argv) == 4 and argv[1] == "alert":
         return alert(argv[2], argv[3])
     if len(argv) == 4 and argv[1] == "clear":
         return clear(argv[2], argv[3])
+    if len(argv) == 5 and argv[1] == "replace":
+        return replace(argv[2], argv[3], argv[4])
     if len(argv) >= 3 and argv[1] == "resolve":
         return resolve(argv[2], argv[3:])
     if len(argv) >= 3 and argv[1] == "send":
@@ -267,7 +277,8 @@ def main(argv):
         ]
         return 0 if all(results) else 1
     print(
-        "usage: monitoring-notify alert|clear KEY MESSAGE | resolve PREFIX [KEY...]"
+        "usage: monitoring-notify alert|clear KEY MESSAGE | replace PREFIX KEY MESSAGE"
+        " | resolve PREFIX [KEY...]"
         " | send MESSAGE [FIELD...] | sms TEXT NUMBER... | test",
         file=sys.stderr,
     )

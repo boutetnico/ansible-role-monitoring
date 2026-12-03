@@ -11,6 +11,9 @@ SHELL_CHECKS = [
     "ip-pool",
     "logfiles",
     "disk-usage",
+    "memory",
+    "raid",
+    "nvme",
     "wp-admins",
     "failed-jobs",
     "sentry-events",
@@ -117,6 +120,11 @@ def test_notifier_alert_clear_and_resolve(host):
     assert notify(host, "resolve", "test-").rc == 0
     assert not host.file(f"{ALERTS}/test-c").exists
 
+    assert notify(host, "alert", "test-d-1", "d lost one").rc == 0
+    assert notify(host, "replace", "test-d-", "test-d-2", "d lost two").rc == 0
+    assert not host.file(f"{ALERTS}/test-d-1").exists
+    assert host.file(f"{ALERTS}/test-d-2").content_string == "d lost two"
+
 
 def test_notifier_is_muted_during_maintenance(host):
     host.run(f"rm -rf {ALERTS}/test-*")
@@ -181,6 +189,13 @@ def test_reboot_required_check(host):
     host.run("rm -f /var/run/reboot-required")
     assert host.run(f"{BIN}/check-reboot-required").rc == 0
     assert not host.file(key).exists
+
+
+@pytest.mark.parametrize("name", ["memory", "raid", "nvme"])
+def test_hardware_check_runs(host, name):
+    result = host.run(f"{BIN}/check-{name}")
+    assert result.rc == 0, result.stderr
+    assert host.check_output(f"find {ALERTS} -name '{name}*'") == ""
 
 
 def test_mysql_replication_check(host):

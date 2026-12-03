@@ -39,6 +39,7 @@
       - path: /etc/hostname
       - path: /var/lib/app/data.mmdb
         max_age_days: 30
+    monitoring_nvme_enabled: true
     monitoring_disk_usage_excludes:
       - /snap
     monitoring_logfile_checks:
@@ -135,6 +136,13 @@
         max: 100
     monitoring_table_fragmentation_watch:
       min_free_mb: 512
+
+  pre_tasks:
+    # The image deletes its lists after an update recent enough for cache_valid_time.
+    - name: Ensure the apt lists exist
+      ansible.builtin.apt:
+        update_cache: true
+      changed_when: false
 
   roles:
     - role: boutetnico.monitoring

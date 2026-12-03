@@ -33,6 +33,13 @@ monitoring_disk_usage_enabled: true
 monitoring_disk_usage_threshold: 85
 monitoring_disk_usage_excludes: []
 
+monitoring_memory_enabled: true
+monitoring_memory_threshold: 10
+
+monitoring_raid_enabled: true
+
+monitoring_nvme_enabled: false
+
 monitoring_apt_security_enabled: true
 
 monitoring_reboot_required_enabled: true

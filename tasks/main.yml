@@ -14,6 +14,14 @@
       - monitoring_wp_admins_checks | map(attribute='table_prefix', default='wp_')
         | reject('match', '^[A-Za-z0-9_$]+$') | list | length == 0
 
+- name: Ensure custom checks do not take a built-in check's name or key prefix
+  ansible.builtin.assert:
+    fail_msg: A custom check name must not equal a built-in check name, nor start with one followed by "-".
+    quiet: true
+    that:
+      - monitoring_custom_checks | map(attribute='name')
+        | select('match', '^(' ~ monitoring_registry | map(attribute='name') | join('|') ~ ')(-|$)') | list | length == 0
+
 - name: Ensure the state directories exist
   ansible.builtin.file:
     group: root
@@ -50,6 +58,14 @@
     owner: root
     src: monitoring-notify.py.j2
   no_log: true
+
+- name: Ensure nvme-cli is installed for the nvme check
+  ansible.builtin.apt:
+    cache_valid_time: 3600
+    name: nvme-cli
+    state: present
+    update_cache: true
+  when: monitoring_nvme_enabled | bool
 
 - name: Ensure the enabled checks are installed
   ansible.builtin.template:

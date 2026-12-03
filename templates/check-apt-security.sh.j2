@@ -6,14 +6,21 @@
 set -euo pipefail
 
 NOTIFY="{{ monitoring_scripts_path }}/monitoring-notify"
-PATTERNS={{ unattended_package_blacklist | default([]) | to_json | quote }}
+PATTERNS={{ unattended_package_blacklist | default([], true) | to_json | quote }}
 
-manual=$(/usr/bin/apt list --upgradable 2>/dev/null | /usr/bin/python3 -c '
+manual=""
+if [ "$PATTERNS" != "[]" ]; then
+    if ! listing=$(/usr/bin/apt list --upgradable 2>&1); then
+        printf '%s\n' "$listing" >&2
+        exit 1
+    fi
+    manual=$(printf '%s\n' "$listing" | /usr/bin/python3 -c '
 import json, re, sys
 patterns = json.loads(sys.argv[1])
 names = sorted({line.split("/")[0] for line in sys.stdin if "security" in line.lower()})
 print(", ".join(n for n in names if any(re.match(p, n) for p in patterns)))
 ' "$PATTERNS")
+fi
 
 if [ -n "$manual" ]; then
     "$NOTIFY" alert apt-security "security updates pending, not installed automatically: ${manual}"

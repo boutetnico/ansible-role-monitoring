@@ -1,0 +1,29 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Alerts per NVMe controller reporting a critical warning: spare space low,
+# temperature, reliability degraded, read-only or volatile backup failed.
+
+set -euo pipefail
+
+NOTIFY="{{ monitoring_scripts_path }}/monitoring-notify"
+
+active=()
+for ctrl in /sys/class/nvme/nvme*; do
+    name="${ctrl##*/}"
+    dev="/dev/${name}"
+    [ -c "$dev" ] || continue
+    if ! warning=$(/usr/sbin/nvme smart-log "$dev" -o json | /usr/bin/python3 -c '
+import json, sys
+w = json.load(sys.stdin)["critical_warning"]
+print(w["value"] if isinstance(w, dict) else w)'); then
+        active+=("nvme-${name}-unreadable")
+        "$NOTIFY" replace "nvme-${name}-" "nvme-${name}-unreadable" "cannot read the SMART log of NVMe ${dev}"
+        continue
+    fi
+    if [ "$warning" -ne 0 ]; then
+        active+=("nvme-${name}-${warning}")
+        "$NOTIFY" replace "nvme-${name}-" "nvme-${name}-${warning}" \
+            "NVMe ${dev} reports critical warning ${warning}: nvme smart-log ${dev}"
+    fi
+done
+"$NOTIFY" resolve nvme- "${active[@]}"

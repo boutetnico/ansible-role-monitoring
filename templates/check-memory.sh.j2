@@ -1,0 +1,22 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Alerts when available memory falls below the threshold, and when it is 5
+# points above it again, so a host idling near the threshold does not flap.
+
+set -euo pipefail
+
+NOTIFY="{{ monitoring_scripts_path }}/monitoring-notify"
+THRESHOLD={{ monitoring_memory_threshold | int }}
+
+read -r total available < <(/usr/bin/awk '
+    /^MemTotal:/ {t = $2}
+    /^MemAvailable:/ {a = $2}
+    /^(MemFree|Buffers|Cached):/ {f += $2}
+    END {print t, (a != "" ? a : f)}' /proc/meminfo)
+pct=$(( available * 100 / total ))
+
+if [ "$pct" -lt "$THRESHOLD" ]; then
+    "$NOTIFY" alert memory "only ${pct}% of memory available ($(( available / 1024 )) MiB of $(( total / 1024 )) MiB, threshold ${THRESHOLD}%)"
+elif [ "$pct" -ge $(( THRESHOLD + 5 )) ]; then
+    "$NOTIFY" clear memory "memory available again (${pct}%)"
+fi

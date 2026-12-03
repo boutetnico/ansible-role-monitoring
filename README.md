@@ -61,6 +61,9 @@ Checks
 |-----------------------|-----------------------------------------|--------|--------------------------------------------------------------|
 | `systemd-failures`    | `monitoring_systemd_failures_enabled` ✓ | 1 min  | a systemd unit has failed                                    |
 | `disk-usage`          | `monitoring_disk_usage_enabled` ✓       | 5 min  | a filesystem is fuller than the threshold                    |
+| `memory`              | `monitoring_memory_enabled` ✓           | 5 min  | available memory falls below the threshold                   |
+| `raid`                | `monitoring_raid_enabled` ✓             | 1 min  | an md array is degraded or inactive                          |
+| `nvme`                | `monitoring_nvme_enabled`               | 5 min  | an NVMe controller reports a critical warning                |
 | `apt-security`        | `monitoring_apt_security_enabled` ✓     | daily  | security updates are pending                                 |
 | `reboot-required`     | `monitoring_reboot_required_enabled` ✓  | daily  | the host needs a reboot                                      |
 | `services`            | `monitoring_service_checks`             | 1 min  | a unit, port, socket or URL is down                          |
@@ -124,6 +127,7 @@ Where a key has a default, the example shows it. Names, paths, buckets and crede
     monitoring_systemd_failures_ignore: []     # unit name regexes
     monitoring_disk_usage_threshold: 85        # percent
     monitoring_disk_usage_excludes: []         # mount point prefixes
+    monitoring_memory_threshold: 10            # percent available; clears 5 above
     monitoring_journal_watch:
       ignore: []                               # regexes
     monitoring_file_checks:
@@ -137,6 +141,8 @@ Where a key has a default, the example shows it. Names, paths, buckets and crede
       interface: eth0
       ipv4: 1                                  # expected address counts
       ipv6: 1
+
+`nvme` installs nvme-cli and reads each controller's SMART log.
 
 `apt-security` reads `unattended_package_blacklist` as start-anchored regexes, as unattended-upgrades does, and stays silent unless it is defined.
 
@@ -259,6 +265,7 @@ Checks, custom ones included, report through `monitoring-notify`:
 
     monitoring-notify alert KEY MESSAGE         # raise; sent once per KEY
     monitoring-notify clear KEY MESSAGE         # recovery, if KEY was raised
+    monitoring-notify replace PREFIX KEY MESSAGE   # drop other PREFIX* keys unsent, then alert KEY
     monitoring-notify resolve PREFIX [KEY...]   # clear every PREFIX* key not listed
     monitoring-notify send MESSAGE ["Label: value"...]   # one-off, with optional fields
     monitoring-notify sms TEXT NUMBER...        # SMS to the given numbers
@@ -278,6 +285,8 @@ Ship your own script as a template; the dispatcher runs it like the built-in one
       - name: queue-size              # installed as check-queue-size
         src: check-queue-size.sh.j2
         every: 5                      # minutes
+
+Its name, and the prefix of the alert keys it raises, must not be a built-in check's name: built-in checks resolve every `NAME-` key they did not raise.
 
 A check exits 0 when it ran, whatever it found, and reports through `monitoring-notify`. A non-zero exit means it could not run: the dispatcher alerts with its last line of stderr, so make that line say why.
 

@@ -16,12 +16,10 @@ if [ ! -f "$CURSOR_FILE" ]; then
     exit 0
 fi
 
-# journalctl exits 1 silently when no entry follows the cursor.
+# journalctl exits 1 when no entry follows the cursor.
 rc=0
-entries=$(/usr/bin/journalctl --cursor-file="$CURSOR_FILE" --priority=err --no-pager -q \
-    2> "${STATE_DIR}/stderr") || rc=$?
-if [ "$rc" -ne 0 ] && { [ "$rc" -ne 1 ] || [ -n "$entries" ] || [ -s "${STATE_DIR}/stderr" ]; }; then
-    /usr/bin/cat "${STATE_DIR}/stderr" >&2
+entries=$(/usr/bin/journalctl --cursor-file="$CURSOR_FILE" --priority=err --no-pager -q) || rc=$?
+if [ "$rc" -ne 0 ] && { [ "$rc" -ne 1 ] || [ -n "$entries" ]; }; then
     exit "$rc"
 fi
 if [ -n "$IGNORE" ]; then
