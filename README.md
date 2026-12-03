@@ -138,7 +138,7 @@ Where a key has a default, the example shows it. Names, paths, buckets and crede
       ipv4: 1                                  # expected address counts
       ipv6: 1
 
-`apt-security` stays silent unless `unattended_package_blacklist` is defined.
+`apt-security` reads `unattended_package_blacklist` as start-anchored regexes, as unattended-upgrades does, and stays silent unless it is defined.
 
 **Services**: each entry has a `name`, optional `retries` (5 seconds apart) and one target:
 

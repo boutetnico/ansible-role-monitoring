@@ -6,23 +6,14 @@
 set -euo pipefail
 
 NOTIFY="{{ monitoring_scripts_path }}/monitoring-notify"
-PATTERNS={{ unattended_package_blacklist | default([]) | join(' ') | quote }}
+PATTERNS={{ unattended_package_blacklist | default([]) | to_json | quote }}
 
-manual=""
-if [ -n "$PATTERNS" ]; then
-    while IFS= read -r pkg; do
-        [ -n "$pkg" ] || continue
-        for pattern in $PATTERNS; do
-            # shellcheck disable=SC2254
-            case "$pkg" in
-                $pattern)
-                    manual="${manual:+${manual}, }${pkg}"
-                    break
-                    ;;
-            esac
-        done
-    done < <(/usr/bin/apt list --upgradable 2>/dev/null | /usr/bin/grep -i security | /usr/bin/awk -F/ '{print $1}')
-fi
+manual=$(/usr/bin/apt list --upgradable 2>/dev/null | /usr/bin/python3 -c '
+import json, re, sys
+patterns = json.loads(sys.argv[1])
+names = sorted({line.split("/")[0] for line in sys.stdin if "security" in line.lower()})
+print(", ".join(n for n in names if any(re.match(p, n) for p in patterns)))
+' "$PATTERNS")
 
 if [ -n "$manual" ]; then
     "$NOTIFY" alert apt-security "security updates pending, not installed automatically: ${manual}"
