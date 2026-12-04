@@ -5,7 +5,7 @@ galaxy_info:
   author: Nicolas Boutet
   description: Host checks for services, logs, disk, backups, posture and AWS, alerting to Slack or Telegram.
   license: MIT
-  min_ansible_version: "2.10"
+  min_ansible_version: "2.14"
   platforms:
     - name: Ubuntu
       versions:

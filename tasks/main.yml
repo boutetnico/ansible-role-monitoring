@@ -120,9 +120,9 @@
   notify: Reload systemd
 
 - name: Ensure the timer is enabled and started
-  ansible.builtin.systemd:
+  ansible.builtin.systemd_service:
     daemon_reload: true
     enabled: true
     name: monitoring-checks.timer
     state: started
-  when: ansible_facts['service_mgr'] == 'systemd'
+  ignore_errors: "{{ ansible_check_mode }}"

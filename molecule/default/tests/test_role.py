@@ -4,6 +4,17 @@ import pytest
 BIN = "/usr/local/bin"
 ALERTS = "/var/lib/monitoring/alerts"
 
+
+@pytest.fixture(scope="module", autouse=True)
+def quiet_timer(host):
+    # Otherwise the timer runs the checks while the tests drive them, and the
+    # state its runs left behind would hide the alerts the tests expect.
+    host.run("systemctl stop monitoring-checks.timer monitoring-checks.service")
+    host.run(f"rm -rf {ALERTS}/* /var/lib/monitoring/check-*")
+    yield
+    host.run("systemctl start monitoring-checks.timer")
+
+
 SHELL_CHECKS = [
     "systemd-failures",
     "services",
@@ -97,6 +108,10 @@ def test_timer_unit(host):
     assert "OnCalendar=*-*-* *:*:00" in timer
     service = host.file("/etc/systemd/system/monitoring-checks.service").content_string
     assert f"ExecStart={BIN}/monitoring-dispatch" in service
+    assert host.service("monitoring-checks.timer").is_enabled
+    assert host.check_output(
+        "systemctl show -p ActiveEnterTimestamp --value monitoring-checks.timer"
+    )
 
 
 def notify(host, *args):
