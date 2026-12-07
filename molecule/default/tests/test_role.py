@@ -141,11 +141,21 @@ def test_notifier_alert_clear_and_resolve(host):
     assert host.file(f"{ALERTS}/test-d-2").content_string == "d lost two"
 
 
-def test_notifier_is_muted_during_maintenance(host):
+@pytest.mark.parametrize("flag", ["maintenance", "muted"])
+def test_notifier_is_muted_by_any_flag(host, flag):
     host.run(f"rm -rf {ALERTS}/test-*")
-    host.run("touch /var/lib/monitoring/maintenance")
+    host.run(f"touch /var/lib/monitoring/{flag}")
     assert notify(host, "alert", "test-muted", "muted").rc == 0
+    host.run(f"rm -f /var/lib/monitoring/{flag}")
+    assert not host.file(f"{ALERTS}/test-muted").exists
+
+
+def test_notifier_stays_muted_while_another_flag_remains(host):
+    host.run(f"rm -rf {ALERTS}/test-*")
+    host.run("touch /var/lib/monitoring/maintenance /var/lib/monitoring/muted")
     host.run("rm -f /var/lib/monitoring/maintenance")
+    assert notify(host, "alert", "test-muted", "muted").rc == 0
+    host.run("rm -f /var/lib/monitoring/muted")
     assert not host.file(f"{ALERTS}/test-muted").exists
 
 

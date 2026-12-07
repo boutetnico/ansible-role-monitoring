@@ -5,6 +5,10 @@
   vars:
     monitoring_label: test
     monitoring_reminder_minutes: 30
+    monitoring_maintenance_flags:
+      - /var/lib/monitoring/maintenance
+      - /var/lib/monitoring/muted
+      - /etc/hostname/muted  # cannot be stat'ed
     monitoring_vonage_application_id: test-application
     monitoring_sms_to:
       - "+33600000000"

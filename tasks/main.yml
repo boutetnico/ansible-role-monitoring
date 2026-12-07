@@ -22,6 +22,16 @@
       - monitoring_custom_checks | map(attribute='name')
         | select('match', '^(' ~ monitoring_registry | map(attribute='name') | join('|') ~ ')(-|$)') | list | length == 0
 
+- name: Ensure the maintenance flags are a list
+  ansible.builtin.assert:
+    fail_msg: monitoring_maintenance_flag was replaced by monitoring_maintenance_flags, a list of paths.
+    quiet: true
+    that:
+      - monitoring_maintenance_flag is not defined
+      - monitoring_maintenance_flags is sequence
+      - monitoring_maintenance_flags is not string
+      - monitoring_maintenance_flags is not mapping
+
 - name: Ensure the state directories exist
   ansible.builtin.file:
     group: root

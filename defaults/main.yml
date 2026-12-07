@@ -15,7 +15,8 @@ monitoring_sms_keys: []
 
 monitoring_reminder_minutes: 0
 
-monitoring_maintenance_flag: /var/lib/monitoring/maintenance
+monitoring_maintenance_flags:
+  - "{{ monitoring_state_dir }}/maintenance"
 monitoring_maintenance_max_minutes: 0
 
 monitoring_intervals: {}

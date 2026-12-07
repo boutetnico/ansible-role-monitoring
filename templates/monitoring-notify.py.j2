@@ -17,7 +17,7 @@
 # application's private key, so no account secret is needed.
 #
 # An alert is recorded only once delivered, so a failed delivery is retried on
-# the next run. While the maintenance flag is fresh nothing is sent or recorded.
+# the next run. While any maintenance flag is fresh nothing is sent or recorded.
 
 import base64
 import json
@@ -42,7 +42,7 @@ SMS_FROM = {{ monitoring_sms_from | string | to_json }}
 SMS_TO = {{ monitoring_sms_to | map('string') | list | to_json }}
 SMS_KEYS = [re.compile(p) for p in {{ monitoring_sms_keys | to_json }}]
 REMINDER_SECONDS = {{ monitoring_reminder_minutes | int }} * 60
-MAINTENANCE_FLAG = Path({{ monitoring_maintenance_flag | to_json }})
+MAINTENANCE_FLAGS = [Path(p) for p in {{ monitoring_maintenance_flags | to_json }}]
 MAINTENANCE_MAX_SECONDS = {{ monitoring_maintenance_max_minutes | int }} * 60
 ALERTS_DIR = Path({{ (monitoring_state_dir ~ '/alerts') | to_json }})
 MAX_LENGTH = 3800
@@ -50,11 +50,14 @@ COLORS = {"alert": "#d9372b", "reminder": "#d9372b", "recovered": "#2eb67d"}
 
 
 def muted():
-    try:
-        age = time.time() - MAINTENANCE_FLAG.stat().st_mtime
-    except FileNotFoundError:
-        return False
-    return MAINTENANCE_MAX_SECONDS == 0 or age < MAINTENANCE_MAX_SECONDS
+    for flag in MAINTENANCE_FLAGS:
+        try:
+            age = time.time() - flag.stat().st_mtime
+        except OSError:
+            continue
+        if MAINTENANCE_MAX_SECONDS == 0 or age < MAINTENANCE_MAX_SECONDS:
+            return True
+    return False
 
 
 def post(url, data, headers):

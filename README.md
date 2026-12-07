@@ -94,20 +94,20 @@ Role Variables
 
 ### Notifications
 
-| Variable                             | Default                           | Comments                                                    |
-|--------------------------------------|-----------------------------------|-------------------------------------------------------------|
-| `monitoring_slack_webhook_url`       | `""`                              | Slack incoming webhook.                                     |
-| `monitoring_telegram_bot_token`      | `""`                              | Telegram needs both the token and the chat id.              |
-| `monitoring_telegram_chat_id`        | `""`                              |                                                             |
-| `monitoring_label`                   | `""`                              | Prefix of every message, e.g. the environment.              |
-| `monitoring_reminder_minutes`        | `0`                               | Repeat an ongoing alert this often; 0 alerts once.          |
-| `monitoring_vonage_application_id`   | `""`                              | Vonage application with the Messages capability.            |
-| `monitoring_vonage_private_key`      | `""`                              | Its private key (PEM), used to sign short-lived JWTs.       |
-| `monitoring_sms_from`                | `Monitoring`                      | SMS sender name.                                            |
-| `monitoring_sms_to`                  | `[]`                              | Numbers in international format without `+`.                |
-| `monitoring_sms_keys`                | `[]`                              | Alert key regexes that also send an SMS, e.g. `^services-`. |
-| `monitoring_maintenance_flag`        | `/var/lib/monitoring/maintenance` | While this file exists, nothing is sent.                    |
-| `monitoring_maintenance_max_minutes` | `0`                               | Ignore a flag older than this; 0 never expires.             |
+| Variable                             | Default                             | Comments                                                    |
+|--------------------------------------|-------------------------------------|-------------------------------------------------------------|
+| `monitoring_slack_webhook_url`       | `""`                                | Slack incoming webhook.                                     |
+| `monitoring_telegram_bot_token`      | `""`                                | Telegram needs both the token and the chat id.              |
+| `monitoring_telegram_chat_id`        | `""`                                |                                                             |
+| `monitoring_label`                   | `""`                                | Prefix of every message, e.g. the environment.              |
+| `monitoring_reminder_minutes`        | `0`                                 | Repeat an ongoing alert this often; 0 alerts once.          |
+| `monitoring_vonage_application_id`   | `""`                                | Vonage application with the Messages capability.            |
+| `monitoring_vonage_private_key`      | `""`                                | Its private key (PEM), used to sign short-lived JWTs.       |
+| `monitoring_sms_from`                | `Monitoring`                        | SMS sender name.                                            |
+| `monitoring_sms_to`                  | `[]`                                | Numbers in international format without `+`.                |
+| `monitoring_sms_keys`                | `[]`                                | Alert key regexes that also send an SMS, e.g. `^services-`. |
+| `monitoring_maintenance_flags`       | `[/var/lib/monitoring/maintenance]` | While any of these files exists, nothing is sent.           |
+| `monitoring_maintenance_max_minutes` | `0`                                 | Ignore a flag older than this; 0 never expires.             |
 
 ### General
 
@@ -295,7 +295,11 @@ A check exits 0 when it ran, whatever it found, and reports through `monitoring-
     touch /var/lib/monitoring/maintenance   # mute everything
     rm /var/lib/monitoring/maintenance      # unmute
 
-Checks keep running while muted, but nothing is sent or recorded.
+Checks keep running while muted, but nothing is sent or recorded. List one flag per tool that mutes, so that one tool unmuting does not lift another's mute:
+
+    monitoring_maintenance_flags:
+      - /var/lib/monitoring/maintenance
+      - /var/lib/monitoring/deploy
 
 ### Privacy
 
