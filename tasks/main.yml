@@ -22,6 +22,14 @@
       - monitoring_custom_checks | map(attribute='name')
         | select('match', '^(' ~ monitoring_registry | map(attribute='name') | join('|') ~ ')(-|$)') | list | length == 0
 
+- name: Ensure each service check has exactly one probe
+  ansible.builtin.assert:
+    fail_msg: Each service check needs exactly one of unit, port, socket or url.
+    quiet: true
+    that:
+      - monitoring_service_checks | map('list') | map('intersect', ['unit', 'port', 'socket', 'url'])
+        | map('length') | reject('eq', 1) | list | length == 0
+
 - name: Ensure the maintenance flags are a list
   ansible.builtin.assert:
     fail_msg: monitoring_maintenance_flag was replaced by monitoring_maintenance_flags, a list of paths.
@@ -108,6 +116,15 @@
   loop: "{{ monitoring_registry | rejectattr('enabled', 'truthy') | list }}"
   loop_control:
     label: "{{ item.name }}"
+
+# Run on every play, not only when a script is removed, so a failed delivery is
+# retried by the next play instead of leaving the alert open for good.
+- name: Ensure the alerts of the disabled checks are resolved
+  ansible.builtin.command:
+    argv: "{{ [monitoring_scripts_path ~ '/monitoring-notify', 'retire']
+      + monitoring_registry | rejectattr('enabled', 'truthy') | map(attribute='name') | list }}"
+  changed_when: monitoring_retired.stdout | default('') | length > 0
+  register: monitoring_retired
 
 - name: Ensure the dispatcher is installed
   ansible.builtin.template:

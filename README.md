@@ -267,6 +267,7 @@ Checks, custom ones included, report through `monitoring-notify`:
     monitoring-notify clear KEY MESSAGE         # recovery, if KEY was raised
     monitoring-notify replace PREFIX KEY MESSAGE   # drop other PREFIX* keys unsent, then alert KEY
     monitoring-notify resolve PREFIX [KEY...]   # clear every PREFIX* key not listed
+    monitoring-notify retire CHECK...           # clear CHECK, CHECK-* and dispatch-CHECK
     monitoring-notify send MESSAGE ["Label: value"...]   # one-off, with optional fields
     monitoring-notify sms TEXT NUMBER...        # SMS to the given numbers
     monitoring-notify test                      # one message per status

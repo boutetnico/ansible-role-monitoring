@@ -84,6 +84,15 @@ def test_secrets_are_not_passed_as_arguments(host):
     assert "-H @-" in sentry
 
 
+def test_services_check_resolves_removed_services(host):
+    host.run(f"rm -rf {ALERTS}/services-*")
+    host.run(f"echo -n 'gone is down' > {ALERTS}/services-gone")
+    assert host.run(f"{BIN}/check-services").rc == 0
+    assert not host.file(f"{ALERTS}/services-gone").exists
+    assert host.file(f"{ALERTS}/services-socket").content_string == "socket is down"
+    host.run(f"rm -rf {ALERTS}/services-*")
+
+
 def test_notifier_pages_only_matching_keys(host):
     notify = host.file(f"{BIN}/monitoring-notify").content_string
     assert "test-application" in notify
@@ -139,6 +148,18 @@ def test_notifier_alert_clear_and_resolve(host):
     assert notify(host, "replace", "test-d-", "test-d-2", "d lost two").rc == 0
     assert not host.file(f"{ALERTS}/test-d-1").exists
     assert host.file(f"{ALERTS}/test-d-2").content_string == "d lost two"
+
+
+def test_notifier_retires_every_key_of_a_check(host):
+    host.run(f"rm -rf {ALERTS}/test-* {ALERTS}/dispatch-test-*")
+    for key in ["test-old", "test-old-a", "dispatch-test-old", "test-older"]:
+        assert notify(host, "alert", key, f"{key} is down").rc == 0
+    retired = notify(host, "retire", "test-old")
+    assert retired.rc == 0
+    assert retired.stdout.split() == ["test-old", "dispatch-test-old", "test-old-a"]
+    assert host.file(f"{ALERTS}/test-older").exists
+    assert notify(host, "retire", "test-old").stdout == ""
+    host.run(f"rm -rf {ALERTS}/test-*")
 
 
 @pytest.mark.parametrize("flag", ["maintenance", "muted"])

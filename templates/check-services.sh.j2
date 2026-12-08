@@ -1,14 +1,17 @@
 #!/bin/bash
 # {{ ansible_managed }}
 # Probes each service, retrying a few seconds apart so a restart does not alert.
+# A service dropped from the list has its alert resolved.
 
 set -uo pipefail
 
 NOTIFY="{{ monitoring_scripts_path }}/monitoring-notify"
 
+active=()
 probe() {
     local name="$1" retries="$2" i
     shift 2
+    active+=("services-${name}")
     for (( i = 1; i <= retries; i++ )); do
         if "$@" > /dev/null 2>&1; then
             "$NOTIFY" clear "services-${name}" "${name} is back up"
@@ -49,3 +52,4 @@ probe {{ svc.name | quote }} {{ retries }} /usr/bin/test -S {{ svc.socket | quot
 probe {{ svc.name | quote }} {{ retries }} http_status {{ svc.status | default(200) | string | quote }} {{ headers | join('\n') | quote }} {% for a in args %}{{ a | quote }} {% endfor %}{{ svc.url | quote }}
 {% endif %}
 {% endfor %}
+"$NOTIFY" resolve services- "${active[@]}"
