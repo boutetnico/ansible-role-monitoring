@@ -30,7 +30,7 @@ check() {
     hook=$(printf '%s' "$oldest" | /usr/bin/cut -d '"' -f 2)
     if [ $((NOW - due)) -gt $((max_minutes * 60)) ]; then
         active+=("$key")
-        "$NOTIFY" alert "$key" "WordPress cron is behind on ${site}
+        "$NOTIFY" alert "$key" "WordPress cron on ${site} is behind
 ${hook} was due at $(/usr/bin/date -u -d "@${due}" '+%Y-%m-%d %H:%M') UTC" || failed=1
     fi
 }
