@@ -1,0 +1,63 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Alerts when a WordPress site's oldest cron event is overdue. Reads the cron
+# option from MySQL, so it works even when WordPress or WP-CLI does not. A
+# multisite network keeps one option per site, so each site is checked.
+
+set -euo pipefail
+
+NOTIFY="{{ monitoring_scripts_path }}/monitoring-notify"
+MYSQL=(/usr/bin/mysql --defaults-extra-file=/root/.my.cnf -N -B)
+NOW=$(/usr/bin/date +%s)
+ALERTS_DIR={{ (monitoring_state_dir ~ '/alerts') | quote }}
+
+active=()
+failed=0
+check() {
+    local key="wp-cron-$1" database=$2 table=$3 max_minutes=$4 site=$5 raw oldest due hook
+    raw=$("${MYSQL[@]}" -e "SELECT option_value FROM \`${table}\` WHERE option_name = 'cron'" "$database") || raw=
+    if [[ "$raw" != a:* ]]; then
+        echo "no cron option in ${database}.${table}" >&2
+        # An unreadable site has not recovered, so its alert stays open.
+        active+=("$key")
+        failed=1
+        return 0
+    fi
+    # Event arguments can hold timestamps too; only a real event has an md5 key.
+    oldest=$(printf '%s' "$raw" | { /usr/bin/grep -oE 'i:[0-9]{10};a:[0-9]+:\{s:[0-9]+:"[^"]+";a:[0-9]+:\{s:32:"[0-9a-f]{32}"' || true; } | /usr/bin/sort | /usr/bin/sed -n 1p)
+    [ -n "$oldest" ] || return 0
+    due=${oldest:2:10}
+    hook=$(printf '%s' "$oldest" | /usr/bin/cut -d '"' -f 2)
+    if [ $((NOW - due)) -gt $((max_minutes * 60)) ]; then
+        active+=("$key")
+        "$NOTIFY" alert "$key" "WordPress cron is behind on ${site}
+${hook} was due at $(/usr/bin/date -u -d "@${due}" '+%Y-%m-%d %H:%M') UTC" || failed=1
+    fi
+}
+
+{% for check in monitoring_wp_cron_checks %}
+{% set prefix = check.table_prefix | default('wp_') %}
+{% set max_age = check.max_age_minutes | default(60) | int %}
+{% if check.multisite | default(false) %}
+PREFIX={{ prefix | quote }}
+SITES=$("${MYSQL[@]}" -e "SELECT blog_id, CONCAT(domain, path) FROM \`${PREFIX}blogs\` WHERE archived = '0' AND deleted = 0 AND spam = 0" {{ check.database | quote }}) || SITES=
+if [ -n "$SITES" ]; then
+    while read -r -u 3 id site; do
+        table=$PREFIX
+        [ "$id" = 1 ] || table+="${id}_"
+        # Check names cannot contain a dot, so "blog" site 2 never shares a key with "blog-2".
+        check {{ check.name | quote }}".${id}" {{ check.database | quote }} "${table}options" {{ max_age }} "$site"
+    done 3<<< "$SITES"
+else
+    echo "no sites for {{ check.name }}, is it a multisite?" >&2
+    for path in "$ALERTS_DIR"/wp-cron-{{ check.name | quote }}.*; do
+        active+=("${path##*/}")
+    done
+    failed=1
+fi
+{% else %}
+check {{ check.name | quote }} {{ check.database | quote }} {{ (prefix ~ 'options') | quote }} {{ max_age }} {{ check.name | quote }}
+{% endif %}
+{% endfor %}
+"$NOTIFY" resolve wp-cron- "${active[@]}" || failed=1
+exit "$failed"

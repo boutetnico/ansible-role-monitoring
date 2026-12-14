@@ -78,6 +78,7 @@ Checks
 | `slow-queries`        | `monitoring_slow_query_watch`           | 5 min  | a new query fingerprint is slow or scans many rows           |
 | `table-fragmentation` | `monitoring_table_fragmentation_watch`  | daily  | an InnoDB table holds enough free space to optimize          |
 | `wp-admins`           | `monitoring_wp_admins_checks`           | 5 min  | a WordPress site gains administrators                        |
+| `wp-cron`             | `monitoring_wp_cron_checks`             | 5 min  | a WordPress site, or one of a multisite, runs its cron late  |
 | `failed-jobs`         | `monitoring_failed_jobs_checks`         | 5 min  | a Laravel `failed_jobs` table gains rows                     |
 | `horizon-failed-jobs` | `monitoring_horizon_failed_jobs_checks` | 1 min  | Horizon's failed job count grows                             |
 | `sentry-events`       | `monitoring_sentry_events_watch`        | 5 min  | a self-hosted Sentry accepted no event                       |
@@ -224,6 +225,8 @@ The first `slow-queries` run records existing queries without alerting.
 
     monitoring_wp_admins_checks:
       - {name: blog, database: wordpress, table_prefix: wp_, multisite: false}
+    monitoring_wp_cron_checks:
+      - {name: blog, database: wordpress, table_prefix: wp_, multisite: false, max_age_minutes: 60}
     monitoring_failed_jobs_checks:
       - {name: app, database: app, table: failed_jobs, window_days: 7}
     monitoring_horizon_failed_jobs_checks:

@@ -15,6 +15,7 @@ monitoring_registry:
   - {name: memory, src: check-memory.sh.j2, every: 5, enabled: "{{ monitoring_memory_enabled | bool }}"}
   - {name: nvme, src: check-nvme.sh.j2, every: 5, enabled: "{{ monitoring_nvme_enabled | bool }}"}
   - {name: wp-admins, src: check-wp-admins.sh.j2, every: 5, enabled: "{{ monitoring_wp_admins_checks | length > 0 }}"}
+  - {name: wp-cron, src: check-wp-cron.sh.j2, every: 5, enabled: "{{ monitoring_wp_cron_checks | length > 0 }}"}
   - {name: failed-jobs, src: check-failed-jobs.sh.j2, every: 5, enabled: "{{ monitoring_failed_jobs_checks | length > 0 }}"}
   - {name: sentry-events, src: check-sentry-events.sh.j2, every: 5, enabled: "{{ monitoring_sentry_events_watch | length > 0 }}"}
   - {name: slow-queries, src: check-slow-queries.py.j2, every: 5, enabled: "{{ monitoring_slow_query_watch | length > 0 }}"}

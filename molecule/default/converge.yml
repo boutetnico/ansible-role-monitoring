@@ -66,6 +66,15 @@
       - name: site
         database: wordpress
         multisite: true
+    monitoring_wp_cron_checks:
+      - name: network
+        database: network
+        table_prefix: wp$x_
+        multisite: true
+      - name: network-2
+        database: single
+        table_prefix: blog_
+        max_age_minutes: 10
     monitoring_failed_jobs_checks:
       - name: app
         database: app

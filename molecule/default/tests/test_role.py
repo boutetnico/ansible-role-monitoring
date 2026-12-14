@@ -26,6 +26,7 @@ SHELL_CHECKS = [
     "raid",
     "nvme",
     "wp-admins",
+    "wp-cron",
     "failed-jobs",
     "sentry-events",
     "b2-backups",
@@ -353,4 +354,69 @@ def test_mysql_query_check(host):
     assert "failed: Access denied" in host.file(key).content_string
     returns(5)
     assert not host.file(key).exists
+    host.run("rm -f /usr/bin/mysql")
+
+
+def test_wp_cron_check(host):
+    prefix = f"{ALERTS}/wp-cron-network"
+    md5 = "40cd750bba9870f18aada2478b24840a"
+
+    def cron(minutes_late, hook, args="a:0:{}"):
+        due = int(host.check_output("date +%s")) - minutes_late * 60
+
+        def event(at, name):
+            return (
+                f'i:{at};a:1:{{s:{len(name)}:"{name}";a:1:{{s:32:"{md5}";'
+                f'a:2:{{s:8:"schedule";b:0;s:4:"args";{args}}}}}}}'
+            )
+
+        events = event(due + 86400, "later") + event(due, hook)
+        return f'a:3:{{{events}s:7:"version";i:2;}}'
+
+    def run(main, second, single, sites="1\\texample.com/\\n2\\texample.com/fr/\\n"):
+        host.run(
+            "cat > /usr/bin/mysql <<'EOF'\n"
+            "#!/bin/sh\n"
+            'case "$*" in\n'
+            f"  *'wp$x_blogs'*) printf '{sites}' ;;\n"
+            f"  *'wp$x_options'*) echo '{main}' ;;\n"
+            f"  *'wp$x_2_options'*) echo '{second}' ;;\n"
+            f"  *blog_options*) echo '{single}' ;;\n"
+            "esac\n"
+            "EOF\n"
+            "chmod +x /usr/bin/mysql"
+        )
+        return host.run(f"{BIN}/check-wp-cron")
+
+    fresh = cron(1, "fresh")
+    late = cron(90, "stuck_hook")
+    result = run(fresh, late, cron(30, "late"))
+    assert result.rc == 0, result.stderr
+    assert not host.file(f"{prefix}.1").exists
+    alert = host.file(f"{prefix}.2").content_string
+    assert "example.com/fr/" in alert
+    assert "stuck_hook was due at" in alert
+    assert "late was due at" in host.file(f"{prefix}-2").content_string
+
+    # Unreadable sites keep their alerts while the others are still checked.
+    result = run(fresh, "", fresh)
+    assert result.rc == 1
+    assert "no cron option in network.wp$x_2_options" in result.stderr
+    assert host.file(f"{prefix}.2").exists
+    assert not host.file(f"{prefix}-2").exists
+
+    result = run("", late, late)
+    assert result.rc == 1
+    assert host.file(f"{prefix}-2").exists
+
+    result = run(fresh, fresh, fresh, sites="")
+    assert result.rc == 1
+    assert "no sites for network" in result.stderr
+    assert host.file(f"{prefix}.2").exists
+    assert not host.file(f"{prefix}-2").exists
+
+    args = 'a:1:{i:1700000000;a:1:{s:2:"id";s:1:"x";}}'
+    result = run(fresh, cron(1, "fresh", args), 'a:1:{s:7:"version";i:2;}')
+    assert result.rc == 0, result.stderr
+    assert host.check_output(f"find {ALERTS} -name 'wp-cron-*'") == ""
     host.run("rm -f /usr/bin/mysql")

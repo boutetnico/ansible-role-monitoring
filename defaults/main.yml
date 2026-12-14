@@ -51,6 +51,8 @@ monitoring_journal_watch: {}
 
 monitoring_wp_admins_checks: []
 
+monitoring_wp_cron_checks: []
+
 monitoring_failed_jobs_checks: []
 
 monitoring_horizon_failed_jobs_checks: []
